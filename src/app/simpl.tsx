@@ -18,6 +18,12 @@ import {
   Menu,
   X,
   ImageIcon,
+  User,
+  Mail,
+  Code,
+  Layers,
+  Database,
+  Target
 } from 'lucide-react';
 
 // ─── Types ───────────────────────────────────────────────
@@ -28,10 +34,20 @@ interface Slide {
   accent: string; // tailwind accent color class (bg)
   accentText: string; // tailwind text color class
   images?: string[]; // 0‒3 image URLs (optional)
+  isIntro?: boolean;
 }
 
 // ─── Data ────────────────────────────────────────────────
 const slides: Slide[] = [
+  {
+    title: 'Introduction',
+    icon: <User className="w-6 h-6" />,
+    content: [],
+    accent: 'bg-blue-500',
+    accentText: 'text-blue-500',
+    images: ['me.jpg'], 
+    isIntro: true,
+  },
   {
     title: 'Overview',
     icon: <Rocket className="w-6 h-6" />,
@@ -394,8 +410,34 @@ const Presentation = () => {
     return () => window.removeEventListener('keydown', handler);
   }, [next, prev]);
 
+  // Image Preloading Effect
+  useEffect(() => {
+    const allImages = Array.from(new Set(slides.flatMap((s) => s.images || [])));
+    if (allImages.length === 0) return;
+
+    const preloadSequentially = async () => {
+      // Small delay (1s) to ensure initial render & profile photo have priority
+      await new Promise((res) => setTimeout(res, 1000));
+
+      for (const src of allImages) {
+        // Skip calling new Image() for the profile pic as it's already in the DOM <img> tag
+        if (slides[0].isIntro && src === slides[0].images?.[0]) continue;
+
+        await new Promise((resolve) => {
+          const img = new Image();
+          img.src = src;
+          img.onload = resolve;
+          img.onerror = resolve; // Move to next even if this one fails
+        });
+      }
+    };
+
+    preloadSequentially();
+  }, []);
+
   const slide = slides[activeStep];
-  const hasImages = slide.images && slide.images.length > 0;
+  const isIntro = !!slide.isIntro;
+  const hasImages = slide.images && slide.images.length > 0 && !isIntro;
   const progress = ((activeStep + 1) / slides.length) * 100;
 
   return (
@@ -502,58 +544,145 @@ const Presentation = () => {
         {/* Slide Content */}
         <div className="flex-1 flex items-center justify-center px-6 sm:px-12 lg:px-20 py-12">
           <AnimatePresence mode="wait" custom={direction}>
-            <motion.div
-              key={activeStep}
-              custom={direction}
-              variants={slideVariants}
-              initial="enter"
-              animate="center"
-              exit="exit"
-              transition={{ type: 'spring', stiffness: 260, damping: 26 }}
-              className={`w-full ${hasImages ? 'max-w-7xl flex items-center gap-12' : 'max-w-2xl'}`}
-            >
-              {/* Glass card */}
-              <div
-                className={`relative bg-white/[0.06] backdrop-blur-2xl border border-white/10 rounded-3xl p-10 sm:p-14 shadow-2xl shadow-black/20 ${
-                  hasImages ? 'flex-1 min-w-0' : ''
+              <motion.div
+                key={activeStep}
+                custom={direction}
+                variants={slideVariants}
+                initial="enter"
+                animate="center"
+                exit="exit"
+                transition={{ type: 'spring', stiffness: 260, damping: 26 }}
+                className={`w-full flex items-center justify-center gap-12 ${
+                  isIntro ? 'max-w-5xl' : hasImages ? 'max-w-7xl' : 'max-w-2xl'
                 }`}
               >
+                {/* Glass card */}
+                <div
+                  className={`relative bg-white/[0.06] backdrop-blur-2xl border border-white/10 rounded-3xl p-10 sm:p-14 shadow-2xl shadow-black/20 transition-all duration-500 origin-center ${
+                    hasImages ? 'flex-1 min-w-0' : 'w-full'
+                  } ${isIntro ? 'scale-90' : ''}`}
+                >
                 {/* Accent glow */}
                 <div
                   className={`absolute -top-px left-10 right-10 h-[2px] ${slide.accent} rounded-full opacity-60`}
                 />
 
-                {/* Icon + Title */}
-                <div className="flex items-center gap-4 mb-8">
-                  <div className={`p-3 rounded-2xl bg-white/10 ${slide.accentText}`}>
-                    {slide.icon}
-                  </div>
-                  <div>
-                    <p className="text-xs font-medium text-white/30 uppercase tracking-widest mb-1">
-                      Slide {activeStep + 1}
-                    </p>
-                    <h2 className="text-2xl sm:text-3xl font-bold text-white tracking-tight leading-tight">
-                      {slide.title}
-                    </h2>
-                  </div>
-                </div>
+                {slide.isIntro ? (
+                  <div className="flex flex-col lg:flex-row gap-8 lg:gap-12 w-full">
+                    {/* Left Column: Profile & Bio */}
+                    <div className="flex-1 flex flex-col items-center lg:items-start text-center lg:text-left">
+                      <div className="w-32 h-32 md:w-40 md:h-40 rounded-full border-4 border-white/10 overflow-hidden mb-6 shadow-2xl shadow-blue-500/20 bg-gray-800 flex items-center justify-center">
+                        <img 
+                          src={slide.images?.[0]} 
+                          alt="Sadeg Ashour" 
+                          className="w-full h-full object-cover" 
+                          onError={(e) => {
+                             // Fallback in case profile.jpg doesn't exist
+                            (e.target as HTMLImageElement).src = 'https://ui-avatars.com/api/?name=Sadeg+Ashour&background=0D8ABC&color=fff&size=200';
+                          }}
+                        />
+                      </div>
+                      <h1 className="text-3xl md:text-5xl font-bold text-white tracking-tight mb-2">
+                        Sadeg Ashour
+                      </h1>
+                      <p className="text-blue-400 font-medium text-lg md:text-xl tracking-wide mb-3">
+                        Technical Engineer | Platform Developer
+                      </p>
+                      <div className="flex items-center justify-center lg:justify-start gap-2 text-white/50 mb-6 font-mono text-sm group cursor-pointer hover:text-white transition-colors">
+                        <Mail className="w-4 h-4" />
+                        <span>sadeg.ashour@email.com</span>
+                      </div>
+                      <div className="text-white/70 leading-relaxed text-sm md:text-base border-t border-white/10 pt-6">
+                        <p>
+                          Technical Engineer specialized in building and managing web platforms. Focused on creating scalable systems that improve workflow, organization, and user experience, especially in educational and management systems.
+                        </p>
+                      </div>
+                    </div>
+                    
+                    {/* Right Column: Skills & Projects */}
+                    <div className="flex-1 flex flex-col gap-6 lg:pl-8 lg:border-l lg:border-white/10">
+                      <div>
+                        <h3 className="text-xs font-semibold text-white/40 uppercase tracking-widest mb-4 flex items-center gap-2">
+                          <Code className="w-4 h-4" /> Key Skills
+                        </h3>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          {[
+                            { name: "Web Dev (.NET/Blazor)", icon: <Globe className="w-4 h-4 text-blue-400" /> },
+                            { name: "System Architecture", icon: <Layers className="w-4 h-4 text-violet-400" /> },
+                            { name: "Platform Management", icon: <Settings className="w-4 h-4 text-emerald-400" /> },
+                            { name: "Payment Integration", icon: <CreditCard className="w-4 h-4 text-amber-400" /> },
+                            { name: "Database Management", icon: <Database className="w-4 h-4 text-rose-400" /> },
+                          ].map((skill, idx) => (
+                             <div key={idx} className="flex items-center gap-2.5 text-white/80 text-sm bg-white/5 p-2 rounded-lg border border-white/5 hover:bg-white/10 transition-colors">
+                                {skill.icon}
+                                <span>{skill.name}</span>
+                             </div>
+                          ))}
+                        </div>
+                      </div>
 
-                {/* Bullet points */}
-                <ul className="space-y-4">
-                  {slide.content.map((item, i) => (
-                    <motion.li
-                      key={i}
-                      custom={i}
-                      variants={itemVariants}
-                      initial="hidden"
-                      animate="visible"
-                      className="flex items-center gap-3 text-white/75 text-base sm:text-lg"
-                    >
-                      <span className={`w-1.5 h-1.5 rounded-full ${slide.accent} flex-shrink-0`} />
-                      {item}
-                    </motion.li>
-                  ))}
-                </ul>
+                      <div>
+                        <h3 className="text-xs font-semibold text-white/40 uppercase tracking-widest mb-4 flex items-center gap-2">
+                          <Briefcase className="w-4 h-4" /> Project Highlight
+                        </h3>
+                        <div className="relative overflow-hidden bg-gradient-to-br from-blue-500/10 to-violet-500/10 border border-blue-500/20 p-5 rounded-xl block hover:border-blue-500/40 transition-colors">
+                          <div className="absolute top-0 left-0 w-1 h-full bg-blue-500/50" />
+                          <h4 className="text-white font-medium mb-1.5 opacity-90">MET Management Platform</h4>
+                          <p className="text-white/60 text-sm leading-relaxed">
+A web platform that centralizes student, financial, and staff management, improving organization, tracking, and decision-making within the academy.
+                          </p>
+                        </div>
+                      </div>
+
+                      <div>
+                        <h3 className="text-xs font-semibold text-white/40 uppercase tracking-widest flex items-center gap-2 mb-3 mt-1">
+                          <Target className="w-4 h-4" /> Focus Areas
+                        </h3>
+                        <div className="flex flex-wrap gap-2">
+                          {["Process Automation", "UX Improvement", "Scalable Design"].map((focus, idx) => (
+                            <span key={idx} className="text-[11px] font-medium text-blue-200/90 bg-blue-500/10 border border-blue-500/20 px-3 py-1.5 rounded-full backdrop-blur-sm">
+                              {focus}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    {/* Icon + Title */}
+                    <div className="flex items-center gap-4 mb-8">
+                      <div className={`p-3 rounded-2xl bg-white/10 ${slide.accentText}`}>
+                        {slide.icon}
+                      </div>
+                      <div>
+                        <p className="text-xs font-medium text-white/30 uppercase tracking-widest mb-1">
+                          Slide {activeStep}
+                        </p>
+                        <h2 className="text-2xl sm:text-3xl font-bold text-white tracking-tight leading-tight">
+                          {slide.title}
+                        </h2>
+                      </div>
+                    </div>
+
+                    {/* Bullet points */}
+                    <ul className="space-y-4">
+                      {slide.content.map((item, i) => (
+                        <motion.li
+                          key={i}
+                          custom={i}
+                          variants={itemVariants}
+                          initial="hidden"
+                          animate="visible"
+                          className="flex items-center gap-3 text-white/75 text-base sm:text-lg"
+                        >
+                          <span className={`w-1.5 h-1.5 rounded-full ${slide.accent} flex-shrink-0`} />
+                          {item}
+                        </motion.li>
+                      ))}
+                    </ul>
+                  </>
+                )}
               </div>
 
               {/* Image showcase panel (beside the card) */}
